@@ -3,6 +3,7 @@
 Dates are 2026. The project was called Touch Master until 2026-10-07. Each version below is a git tag and a GitHub release; the dated sections before 0.1.0 have no tag.
 
 ## Unreleased
+- **Changed:** the Decky panel follows Decky's plugin guidelines: it is built with the [Decky plugin template](https://github.com/SteamDeckHomebrew/decky-plugin-template) (TypeScript and React on `@decky/ui` and `@decky/api`, bundled by rollup) instead of being a hand-written `dist/index.js`. It has the same controls, labels, ranges and timings. The pure helpers moved to `src/panelLogic.ts` and their test to `tests/test_panel_logic.mjs`. `dist/` is no longer tracked: run `pnpm install && pnpm run build` before `deploy.sh` (it now stops if `dist/index.js` is missing); `build-release.py` builds it itself from a clean checkout. `plugin.json` gains store metadata (`publish`: tags and a description), `package.json` the template's scripts and dependencies, and `LICENSE` the template's BSD 3-Clause notice. Not yet run on a Thor.
 - **Fixed:** the Gleipnir view never showed a held charge. It treated only a limit of 1000 µA or less as Gleipnir's clamp, but Gleipnir clamps at 100000 µA.
 
 ## 0.2.0 (2026-11-24)
