@@ -15,7 +15,7 @@ import subprocess
 SCRIPT_CANDIDATES = ("/var/local/bin/gleipnir", "/usr/local/bin/gleipnir")
 # Gleipnir's TARGET and RELEASE_AT (bin/gleipnir); used when its status output does not carry them
 DEFAULT_TARGET, DEFAULT_RELEASE_AT = 80, 77
-CLAMP_DETECT = 1000  # a limit at or below this is Gleipnir's clamp (same rule as its is_clamped)
+CLAMP_DETECT = 100000  # a limit at or below this is Gleipnir's clamp (same rule as its is_clamped)
 
 GREEN, CYAN, AMBER, GREY = (0.3, 0.85, 0.5), (0.40, 0.85, 1.0), (0.95, 0.65, 0.20), (0.55, 0.60, 0.70)
 
