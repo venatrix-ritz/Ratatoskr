@@ -32,6 +32,8 @@ def test_states():
     check("charging toward the cap", t == "CHG 74% to 80% +2.4A", t)
     held = gv.summary(st(limit=0, capacity=80, usb_online=1, current_ua=0))
     check("held at the cap shows the temperature", held[0] == "HELD 80% · 30°C" and held[1] == gv.CYAN, held)
+    real = gv.summary(st(limit=100000, capacity=80, usb_online=1, current_ua=0))[0]
+    check("Gleipnir's real clamp value counts as held", real.startswith("HELD 80%"), real)
     check("daemon stopped", gv.summary(st(service_active=False))[0] == "BAT 78% · Gleipnir off")
     check("not verified", gv.summary(st(verified=False))[0] == "BAT 78% · Gleipnir unverified")
     check("no status keeps the plain battery text", gv.summary(None) is None)
