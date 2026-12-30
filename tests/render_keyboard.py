@@ -13,6 +13,7 @@ import cairo
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin"))
 import key_render  # noqa: E402
+import theme  # noqa: E402
 from keyboard_layout import KeyboardLayout  # noqa: E402
 
 W, H, HEADER = 1240, 1080, 92.0   # bin/engine.py SCREEN_WIDTH / SCREEN_HEIGHT, thor_app HEADER_HEIGHT
@@ -31,25 +32,23 @@ def rrect(cr, x, y, w, h, r):
 def render(path, top, shift_on):
     surf = cairo.ImageSurface(cairo.FORMAT_RGB24, W, H)
     cr = cairo.Context(surf)
-    cr.set_source_rgb(0.04, 0.05, 0.07)
+    cr.set_source_rgb(*theme.BG)
     cr.paint()
     kb = KeyboardLayout(0, top, W, H - top)
     for row in kb.rows:
         for k in row:
-            rrect(cr, k.x, k.y, k.w, k.h, 10.0)
-            cr.set_source_rgb(0.10, 0.11, 0.15)
-            cr.fill_preserve()
-            cr.set_source_rgb(0.22, 0.25, 0.32)
+            rrect(cr, k.x, k.y, k.w, k.h, 14.0)
+            cr.set_source_rgb(*theme.REST_LINE)
             cr.set_line_width(1.0)
             cr.stroke()
             cr.new_path()
             if k.has_sub_symbol:
-                key_render.draw_dual_label(cr, k, shift_on, False)
+                key_render.draw_dual_label(cr, k, shift_on, theme.MIST)
             elif k.code in ARROWS:
                 continue
             else:
                 label = k.shift_label if shift_on and k.is_letter else k.label
-                key_render.draw_plain_label(cr, k, label, False, shift_on and k.is_letter)
+                key_render.draw_plain_label(cr, k, label, theme.MIST)
     surf.write_to_png(path)
 
 

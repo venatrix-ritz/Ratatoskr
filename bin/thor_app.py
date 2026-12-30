@@ -78,7 +78,7 @@ CONFIG_PATH = os.path.expanduser("~/.config/thor-input/config.json")
 # about 2 mm tall. 80 / 64 px buttons are about 4 mm, still leaving most of the screen to the trackpad and keyboard.
 HEADER_BUTTONS_H = 80.0
 STATUS_RIBBON_H = 88.0  # two rows of three status items
-BUTTON_TEXT_MAX_PX = 26.0
+BUTTON_TEXT_MAX_PX = 28.0
 RIBBON_TEXT_MAX_PX = 28.0
 HEADER_HEIGHT = HEADER_BUTTONS_H + STATUS_RIBBON_H
 SPLIT_Y = 500.0  # split mode: trackpad above, keyboard below
@@ -112,6 +112,8 @@ HEADER_BUTTON_Y, HEADER_BUTTON_H = 8.0, 64.0
 # Hidden UI: only this button is drawn (where the Hide button was) and touches within OPEN_HIT_PAD of it open the UI again.
 OPEN_BUTTON = (1116.0, HEADER_BUTTON_Y, 112.0, HEADER_BUTTON_H)
 OPEN_HIT_PAD = 24.0
+
+SMALL_TEXT_PX = 28.0  # smallest text but for the corner symbols of the keys: 14 sp on this screen
 
 # Quick Controls layout, below the header
 QC_CARD_Y = (HEADER_HEIGHT + 28.0, HEADER_HEIGHT + 178.0, HEADER_HEIGHT + 328.0)  # volume, top, bottom brightness
@@ -773,8 +775,6 @@ class ThorApp:
         kb = self.kb_layout
         kb.shift_active = self.mods.latched("shift")
         kb.caps_lock = self.mods.locked("shift")
-        for mod in ("ctrl", "alt", "super"):
-            setattr(kb, f"{mod}_active", self.mods.active(mod))
 
     def _end_key_press(self) -> None:
         """The held (non-modifier) key is over: stop its repeat and use up one-shot modifiers."""
@@ -1174,7 +1174,7 @@ class ThorApp:
 
     def _draw_open_button(self, cr: cairo.Context) -> None:
         x, y, w, h = OPEN_BUTTON
-        self._draw_button(cr, x, y, w, h, "Open", False)
+        self._draw_button(cr, x, y, w, h, "Open")
 
     def _draw_ui(self, cr: cairo.Context) -> None:
         # Header Bar & Live Status Ribbon
@@ -1195,7 +1195,7 @@ class ThorApp:
             self._draw_ps(cr)
 
     def _draw_header(self, cr: cairo.Context) -> None:
-        cr.set_source_rgb(*theme.DIVIDER)
+        cr.set_source_rgb(*theme.REST_LINE)
         cr.set_line_width(1.0)
         cr.move_to(0, HEADER_BUTTONS_H)
         cr.line_to(SCREEN_WIDTH, HEADER_BUTTONS_H)
@@ -1203,24 +1203,24 @@ class ThorApp:
         cr.new_path()
 
         for key, x, w in self._header_buttons():
-            label, active, accent = self._header_button_look(key)
-            self._draw_button(cr, x, HEADER_BUTTON_Y, w, HEADER_BUTTON_H, label, active, accent_color=accent)
+            label, chosen, pressed = self._header_button_look(key)
+            self._draw_button(cr, x, HEADER_BUTTON_Y, w, HEADER_BUTTON_H, label, chosen, pressed)
 
-    def _header_button_look(self, key: str):
-        """(label, active, accent colour) of a header button."""
+    def _header_button_look(self, key: str) -> tuple[str, bool, bool]:
+        """(label, chosen, pressed) of a header button."""
         if key in ("trackpad", "split", "keyboard"):
-            return key.capitalize(), self.mode == key, theme.BTN_FILL_ACTIVE
+            return key.capitalize(), self.mode == key, False
         if key == "settings":
-            return "Quick Controls", self.mode == "settings", theme.BTN_FILL_ACTIVE
+            return "Quick Controls", self.mode == "settings", False
         if key == "ps":
-            return "PS", self.mode == "ps", theme.BTN_FILL_ACTIVE
+            return "PS", self.mode == "ps", False
         if key == "hide":
-            return "Hide", False, theme.BTN_ACCENT_DEFAULT
+            return "Hide", False, False
         if key == "left":
-            return "Left Click", self.held_ui_button == "left", (0.22, 0.26, 0.35)
+            return "Left Click", False, self.held_ui_button == "left"
         if key == "right":
-            return "Right Click", self.held_ui_button == "right", (0.35, 0.22, 0.24)
-        return pm.label(self.pen_mode), self.pen_mode != "off", (0.35, 0.30, 0.20)
+            return "Right Click", False, self.held_ui_button == "right"
+        return pm.label(self.pen_mode), self.pen_mode != "off", False
 
     def _draw_status_ribbon(self, cr: cairo.Context) -> None:
         """Render live system monitoring ribbon across top of AMOLED display."""
@@ -1229,20 +1229,19 @@ class ThorApp:
         rh = STATUS_RIBBON_H
 
         # Pure OLED black: NO background fill container (diodes off)
-        cr.set_source_rgb(*theme.DIVIDER)
+        cr.set_source_rgb(*theme.REST_LINE)
         cr.set_line_width(1.0)
         cr.move_to(0, ry + rh)
         cr.line_to(SCREEN_WIDTH, ry + rh)
         cr.stroke()
         cr.new_path()
 
-        # Telemetry pills text: one size for all, as large as fits across the screen
-        cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+        cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
 
         # Battery
         # Plain-text labels: the Thor's fonts have no emoji, which drew as empty boxes (seen in tests/render_screens.py)
-        bat_icon = "CHG" if "charg" in st.get("bat_status", "").lower() else "BAT"
-        bat_txt = f"{bat_icon} {st.get('bat_cap', 0)}% ({st.get('bat_watts', 0)}W)"
+        charging = st.get("bat_status") == "Charging"  # sysfs also says "Discharging"
+        bat_txt = f"{'Charging' if charging else 'Battery'} {st.get('bat_cap', 0)}% ({st.get('bat_watts', 0)}W)"
         # CPU
         cpu_txt = f"CPU {st.get('cpu_load', 0)}% · {st.get('cpu_temp', 0)}°C"
         # GPU
@@ -1254,18 +1253,18 @@ class ThorApp:
         # Brightness
         brt_txt = f"Top {st.get('top_bright_pct', 100)}% · Bot {st.get('bot_bright_pct', 100)}%"
 
-        bat_col = theme.PILL_BAT
+        bat_col = theme.SEA if charging else theme.MIST
         if self.gleipnir_cfg["gleipnir_ribbon"]:
             view = gleipnir_view.summary(self.gleipnir_status, self.gleipnir_batt)
             if view:
                 bat_txt, bat_col = view
         pills = [
             (bat_txt, bat_col),
-            (cpu_txt, theme.PILL_CPU),
-            (gpu_txt, theme.PILL_GPU),
-            (ram_txt, theme.PILL_RAM),
-            (vol_txt, theme.PILL_VOL_MUTED if st.get("vol_muted") else theme.PILL_VOL),
-            (brt_txt, theme.PILL_BRT),
+            (cpu_txt, theme.MIST),
+            (gpu_txt, theme.MIST),
+            (ram_txt, theme.MIST),
+            (vol_txt, theme.EMBER if st.get("vol_muted") else theme.MIST),
+            (brt_txt, theme.MIST),
         ]
 
         # Two rows of three cells; one font size for all, as large as the widest text allows
@@ -1292,28 +1291,39 @@ class ThorApp:
         w: float,
         h: float,
         text: str,
-        active: bool,
-        accent_color: tuple[float, float, float] = theme.BTN_ACCENT_DEFAULT,
+        chosen: bool = False,
+        pressed: bool = False,
+        lit: theme.Colour = theme.BRASS,
     ) -> None:
-        radius = 10.0
-        self._round_rect(cr, x, y, w, h, radius)
-        if active:
-            cr.set_source_rgb(*accent_color)
-            cr.fill_preserve()
-            cr.set_source_rgb(*theme.BTN_BORDER_ACTIVE)
-            cr.set_line_width(1.2)
-            cr.stroke()
-            cr.set_source_rgb(*theme.TEXT_ACTIVE)
-        else:
-            # Monochrome AMOLED: NO button fill (diodes off)
-            cr.set_source_rgb(*theme.BTN_BORDER_INACTIVE)
-            cr.set_line_width(1.0)
-            cr.stroke()
-            cr.set_source_rgb(*theme.TEXT_PRIMARY)
-        cr.new_path()
-
-        key_render._fit(cr, text, min(h * 0.40, BUTTON_TEXT_MAX_PX), w - 16.0)
+        colour = self._draw_cap(cr, x, y, w, h, chosen=chosen, pressed=pressed, lit=lit)
+        key_render._fit(cr, text, min(h * 0.45, BUTTON_TEXT_MAX_PX), w - 16.0)
+        cr.set_source_rgb(*colour)
         key_render._show_centered(cr, text, x + w / 2.0, y + h / 2.0)
+
+    def _draw_cap(
+        self,
+        cr: cairo.Context,
+        x: float,
+        y: float,
+        w: float,
+        h: float,
+        chosen: bool = False,
+        pressed: bool = False,
+        waiting: bool = False,
+        lit: theme.Colour = theme.BRASS,
+    ) -> theme.Colour:
+        """The box of a button or key; returns the colour of its label. `waiting`: a modifier for the next key only."""
+        self._round_rect(cr, x, y, w, h, 14.0)
+        if pressed or waiting:
+            cr.set_source_rgb(*theme.LINE)
+            cr.fill_preserve()
+        cr.set_source_rgb(*(lit if chosen or pressed else theme.REST_LINE))
+        cr.set_line_width(3.0 if chosen or pressed else 1.0)
+        cr.stroke()
+        cr.new_path()
+        if pressed or waiting:
+            return theme.BONE
+        return lit if chosen else theme.MIST
 
     def _draw_trackpad_surface(self, cr: cairo.Context, y: float, h: float) -> None:
         margin = 20.0
@@ -1323,8 +1333,7 @@ class ThorApp:
         pad_h = h - 2 * margin
 
         self._round_rect(cr, pad_x, pad_y, pad_w, pad_h, 20.0)
-        # AMOLED Pitch-Black: NO surface fill (diodes physically off)
-        cr.set_source_rgb(*theme.BORDER_HAIRLINE)
+        cr.set_source_rgb(*theme.REST_LINE)
         cr.set_line_width(1.0)
         cr.stroke()
         cr.new_path()
@@ -1332,15 +1341,13 @@ class ThorApp:
         # Center prompt hint: fades out 5s after start or the last mode change (a touch does not restore it) to prevent burn-in
         hint_alpha = self.burn_in.get_hint_alpha()
         if hint_alpha > 0.01:
-            cr.set_source_rgba(theme.TEXT_SECONDARY[0], theme.TEXT_SECONDARY[1], theme.TEXT_SECONDARY[2], hint_alpha)
-            cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-            cr.set_font_size(22.0)
             hint = "Ratatoskr: 1 finger moves · Tap clicks · 2 fingers scroll · Flick glides"
             if self.gesture.stylus_mode:
                 hint = "Pen: touch moves · Double-tap clicks · Hold right-clicks · Edge strips scroll"
                 if self.pen_mode == "pen_plus" and not self._cursor_status["cursor_stay_visible_active"]:
                     hint = "Pen +: restart Game Mode to keep the pointer visible (until then Pen's nudges stay on)"
-            extents = cr.text_extents(hint)
+            extents = key_render._fit(cr, hint, SMALL_TEXT_PX, pad_w - 2 * STRIP_RIGHT_W)
+            cr.set_source_rgba(*theme.MIST, hint_alpha)
             cr.move_to(pad_x + (pad_w - extents.width) / 2.0, pad_y + (pad_h + extents.height) / 2.0)
             cr.show_text(hint)
 
@@ -1352,8 +1359,8 @@ class ThorApp:
         lay = self.ps.layout
         self._round_rect(cr, lay.pad_x, lay.pad_y, lay.pad_w, lay.pad_h, 24.0)
         clicking = self.ps.clicking  # the outline lights up while the pad click is held
-        cr.set_source_rgb(*(theme.BTN_BORDER_ACTIVE if clicking else theme.BORDER_HAIRLINE))
-        cr.set_line_width(2.0 if clicking else 1.0)
+        cr.set_source_rgb(*(theme.BRASS if clicking else theme.REST_LINE))
+        cr.set_line_width(3.0 if clicking else 1.0)
         cr.stroke()
         cr.new_path()
 
@@ -1363,15 +1370,13 @@ class ThorApp:
         else:
             hint, alpha = "Waiting for Chiaki-NG to have focus", 1.0
         if alpha > 0.01:
-            cr.set_source_rgba(theme.TEXT_SECONDARY[0], theme.TEXT_SECONDARY[1], theme.TEXT_SECONDARY[2], alpha)
-            cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-            cr.set_font_size(24.0)
-            ext = cr.text_extents(hint)
+            ext = key_render._fit(cr, hint, SMALL_TEXT_PX, lay.pad_w - 40.0)
+            cr.set_source_rgba(*theme.MIST, alpha)
             cr.move_to(lay.pad_x + (lay.pad_w - ext.width) / 2.0, lay.pad_y + (lay.pad_h + ext.height) / 2.0)
             cr.show_text(hint)
 
         for name, label, bx, bw in lay.buttons:
-            self._draw_button(cr, bx, lay.button_y, bw, lay.button_h, label, self.ps.pressed(name), accent_color=theme.BTN_FILL_ACTIVE)
+            self._draw_button(cr, bx, lay.button_y, bw, lay.button_h, label, pressed=self.ps.pressed(name))
 
     def _draw_scroll_strips(self, cr: cairo.Context, pad_y: float, pad_h: float, show_bottom: bool) -> None:
         """Pen mode's scroll strips: drag along the right edge to scroll up and down, along the bottom to scroll sideways."""
@@ -1382,15 +1387,12 @@ class ThorApp:
             strips.append((28.0, bottom_y + 8.0, right_x - 40.0, STRIP_BOTTOM_H - 28.0, "◀  scroll  ▶"))
         for sx, sy, sw, sh, label in strips:
             self._round_rect(cr, sx, sy, sw, sh, 14.0)
-            # AMOLED Pitch-Black: NO strip fill
-            cr.set_source_rgb(*theme.STRIP_BORDER)
+            cr.set_source_rgb(*theme.DIM_BRASS)
             cr.set_line_width(1.0)
             cr.stroke()
             cr.new_path()
-            cr.set_source_rgb(*theme.STRIP_TEXT)
-            cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-            cr.set_font_size(20.0)
-            ext = cr.text_extents(label)
+            ext = key_render._fit(cr, label, SMALL_TEXT_PX, max(sw, sh) - 20.0)
+            cr.set_source_rgb(*theme.MIST)
             if sh > sw:  # vertical strip: write the label sideways
                 cr.save()
                 cr.translate(sx + sw / 2.0 + ext.height / 2.0, sy + sh / 2.0 + ext.width / 2.0)
@@ -1402,53 +1404,28 @@ class ThorApp:
                 cr.show_text(label)
 
     def _draw_keyboard(self, cr: cairo.Context) -> None:
-        """Render virtual keyboard with clean key highlighting, vector arrows, and dual symbol labels."""
+        """The keys, with drawn arrows and the second symbol of a key in its corner."""
         shift_on = self.kb_layout.shift_active or self.kb_layout.caps_lock
 
         for row in self.kb_layout.rows:
             for k in row:
-                is_active = self.active_key_press == k.code
-                if k.special == "shift" and shift_on:
-                    is_active = True
-                elif k.special == "ctrl" and self.kb_layout.ctrl_active:
-                    is_active = True
-                elif k.special == "alt" and self.kb_layout.alt_active:
-                    is_active = True
-                elif k.special == "super" and getattr(self.kb_layout, "super_active", False):
-                    is_active = True
-
-                self._round_rect(cr, k.x, k.y, k.w, k.h, 10.0)
-                if is_active:
-                    # Highlighted active key: momentary touch flare
-                    cr.set_source_rgb(*theme.KEY_FILL_ACTIVE)
-                    cr.fill_preserve()
-                    cr.set_source_rgb(*theme.KEY_BORDER_ACTIVE)
-                    cr.set_line_width(1.5)
-                    cr.stroke()
-                else:
-                    # Inactive key: NO fill! Pure unlit black glass
-                    if shift_on and k.is_letter:
-                        cr.set_source_rgb(*theme.KEY_BORDER_SHIFTED)
-                        cr.set_line_width(1.2)
-                    else:
-                        cr.set_source_rgb(*theme.KEY_BORDER_INACTIVE)
-                        cr.set_line_width(1.0)
-                    cr.stroke()
-                cr.new_path()  # Path clean reset
+                colour = self._draw_cap(
+                    cr, k.x, k.y, k.w, k.h,
+                    chosen=k.is_modifier and self.mods.locked(k.special),
+                    pressed=self.active_key_press == k.code,
+                    waiting=k.is_modifier and self.mods.latched(k.special),
+                )
 
                 # Draw Labels / Glyphs
                 if k.has_sub_symbol:
                     # Two-symbol keys (1 / !, - / _, [ / {): the symbol that will be typed is large and centred
-                    key_render.draw_dual_label(cr, k, shift_on, is_active)
+                    key_render.draw_dual_label(cr, k, shift_on, colour)
 
                 elif k.code in (105, 103, 108, 106):  # Left, Up, Down, Right arrows
                     cx = k.x + k.w / 2.0
                     cy = k.y + k.h / 2.0
-                    sz = 6.5
-                    if is_active:
-                        cr.set_source_rgb(*theme.TEXT_ACTIVE)
-                    else:
-                        cr.set_source_rgb(*theme.TEXT_PRIMARY)
+                    sz = 8.0
+                    cr.set_source_rgb(*colour)
 
                     if k.code == 105:  # KEY_LEFT
                         cr.move_to(cx - sz, cy)
@@ -1473,13 +1450,13 @@ class ThorApp:
                 else:
                     # Normal letter or modifier
                     if k.special == "shift" and self.kb_layout.caps_lock:
-                        label = "CAPS"
+                        label = "Caps"
                     elif shift_on and k.is_letter:
                         label = k.shift_label
                     else:
                         label = k.label
 
-                    key_render.draw_plain_label(cr, k, label, is_active, shift_on and k.is_letter)
+                    key_render.draw_plain_label(cr, k, label, colour)
 
         self._draw_key_preview(cr)
 
@@ -1493,14 +1470,11 @@ class ThorApp:
             return
         x, y, w, h = preview_rect(key, SCREEN_WIDTH, SCREEN_HEIGHT)
         self._round_rect(cr, x, y, w, h, 14.0)
-        cr.set_source_rgb(*theme.KEY_FILL_ACTIVE)
-        cr.fill_preserve()
-        cr.set_source_rgb(*theme.KEY_BORDER_ACTIVE)
-        cr.set_line_width(1.5)
-        cr.stroke()
+        cr.set_source_rgb(*theme.LINE)
+        cr.fill()
         cr.new_path()
         key_render._fit(cr, label, self.PREVIEW_FONT_PX, w - 2 * key_render.MARGIN_X)
-        cr.set_source_rgb(*theme.TEXT_ACTIVE)
+        cr.set_source_rgb(*theme.BONE)
         key_render._show_centered(cr, label, x + w / 2.0, y + h / 2.0)
 
     def _draw_quick_settings(self, cr: cairo.Context) -> None:
@@ -1514,12 +1488,12 @@ class ThorApp:
             y=QC_CARD_Y[0],
             w=SCREEN_WIDTH - 40,
             h=120,
-            title=f"Master Audio Volume: {st.get('vol_pct', 0)}%" + (" [MUTED]" if st.get("vol_muted") else ""),
+            title=f"Master Audio Volume: {st.get('vol_pct', 0)}%" + (" (muted)" if st.get("vol_muted") else ""),
             pct=st.get("vol_pct", 0),
             track_w=820,
+            slider="vol",
             has_mute=True,
             is_muted=st.get("vol_muted", False),
-            accent_col=theme.SLIDER_FILL,
         )
 
         # Card 2: Top Display Brightness
@@ -1532,8 +1506,7 @@ class ThorApp:
             title=f"Top Screen Brightness: {st.get('top_bright_pct', 100)}%",
             pct=st.get("top_bright_pct", 100),
             track_w=960,
-            has_mute=False,
-            accent_col=theme.SLIDER_FILL,
+            slider="top",
         )
 
         # Card 3: Bottom AMOLED Brightness
@@ -1546,8 +1519,7 @@ class ThorApp:
             title=f"Bottom AMOLED Brightness: {st.get('bot_bright_pct', 100)}%",
             pct=st.get("bot_bright_pct", 100),
             track_w=960,
-            has_mute=False,
-            accent_col=theme.SLIDER_FILL,
+            slider="bot",
         )
 
         if self.gleipnir_cfg["gleipnir_ribbon"]:
@@ -1556,55 +1528,53 @@ class ThorApp:
         else:
             # Card 4: Hardware Health Monitor Grid
             self._round_rect(cr, 20, QC_HEALTH_Y, SCREEN_WIDTH - 40, QC_HEALTH_H, 18.0)
-            # AMOLED Pitch-Black: NO card fill
-            cr.set_source_rgb(*theme.CARD_BORDER)
+            cr.set_source_rgb(*theme.REST_LINE)
             cr.set_line_width(1.0)
             cr.stroke()
             cr.new_path()
 
             cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-            cr.set_font_size(22.0)
-            cr.set_source_rgb(*theme.TEXT_PRIMARY)
-            cr.move_to(44, QC_HEALTH_Y + 38.0)
+            cr.set_font_size(SMALL_TEXT_PX)
+            cr.set_source_rgb(*theme.MIST)
+            cr.move_to(44, QC_HEALTH_Y + 40.0)
             cr.show_text("Live System Health & Power Telemetry")
 
             grid_items = [
-                ("Battery Status", f"{st.get('bat_cap', 0)}% · {st.get('bat_status', 'N/A')} ({st.get('bat_watts', 0)} W)", theme.PILL_BAT),
-                ("CPU Processor", f"{st.get('cpu_load', 0)}% Load · {st.get('cpu_ghz', 0)} GHz · {st.get('cpu_temp', 0)}°C", theme.PILL_CPU),
-                ("GPU Adreno", f"{st.get('gpu_mhz', 0)} MHz · {st.get('gpu_temp', 0)}°C", theme.PILL_GPU),
-                ("System RAM", f"{st.get('ram_used_gb', 0)} / {st.get('ram_total_gb', 0)} GB ({st.get('ram_pct', 0)}%)", theme.PILL_RAM),
+                ("Battery Status", f"{st.get('bat_cap', 0)}% · {st.get('bat_status', 'N/A')} ({st.get('bat_watts', 0)} W)",
+                 theme.SEA if st.get("bat_status") == "Charging" else theme.BONE),
+                ("CPU Processor", f"{st.get('cpu_load', 0)}% Load · {st.get('cpu_ghz', 0)} GHz · {st.get('cpu_temp', 0)}°C", theme.BONE),
+                ("GPU Adreno", f"{st.get('gpu_mhz', 0)} MHz · {st.get('gpu_temp', 0)}°C", theme.BONE),
+                ("System RAM", f"{st.get('ram_used_gb', 0)} / {st.get('ram_total_gb', 0)} GB ({st.get('ram_pct', 0)}%)", theme.BONE),
             ]
 
             gx = 44.0
-            gy = QC_HEALTH_Y + 82.0
+            gy = QC_HEALTH_Y + 84.0
             for i, (label, val, col) in enumerate(grid_items):
                 rx = gx if (i % 2 == 0) else gx + 580.0
                 ry = gy if (i < 2) else gy + 75.0
 
                 cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-                cr.set_font_size(18.0)
-                cr.set_source_rgb(*theme.TEXT_SECONDARY)
+                cr.set_font_size(SMALL_TEXT_PX)
+                cr.set_source_rgb(*theme.MIST)
                 cr.move_to(rx, ry)
                 cr.show_text(label)
 
-                cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-                cr.set_font_size(22.0)
                 cr.set_source_rgb(*col)
-                cr.move_to(rx, ry + 30.0)
+                cr.move_to(rx, ry + 34.0)
                 cr.show_text(val)
 
         # Action Buttons
         tap_active = self.gesture.tap_to_click
-        tap_label = "Tap Click: ON" if tap_active else "Tap Click: OFF"
+        tap_label = "Tap Click: On" if tap_active else "Tap Click: Off"
         right_2f = self.gesture.two_finger_right_click
         right_label = "Right: 2-Finger" if right_2f else "Right: Press-Hold"
-        for bx, (label, active) in zip(QC_BUTTON_XS, ((tap_label, tap_active), (right_label, right_2f), ("Back to Trackpad", False))):
-            self._draw_button(cr, bx, QC_BUTTONS_Y, QC_BUTTON_W, QC_BUTTONS_H, label, active, accent_color=theme.BTN_FILL_ACTIVE)
+        for bx, (label, chosen) in zip(QC_BUTTON_XS, ((tap_label, tap_active), (right_label, right_2f), ("Back to Trackpad", False))):
+            self._draw_button(cr, bx, QC_BUTTONS_Y, QC_BUTTON_W, QC_BUTTONS_H, label, chosen)
 
         if self.gleipnir_cfg["gleipnir_ribbon"]:
             line = gleipnir_view.detail(self.gleipnir_status)
-            key_render._fit(cr, line, 22.0, SCREEN_WIDTH - 60.0)
-            cr.set_source_rgb(*theme.TEXT_SECONDARY)
+            key_render._fit(cr, line, SMALL_TEXT_PX, SCREEN_WIDTH - 60.0)
+            cr.set_source_rgb(*theme.MIST)
             cr.move_to(30.0, QC_BUTTONS_Y + QC_BUTTONS_H + 48.0)
             cr.show_text(line)
 
@@ -1613,29 +1583,28 @@ class ThorApp:
         """Quick Controls card with the battery, the charger and Gleipnir, in place of the health card."""
         y = QC_HEALTH_Y
         self._round_rect(cr, 20, y, SCREEN_WIDTH - 40, QC_HEALTH_H, 18.0)
-        # AMOLED Pitch-Black: NO card fill
-        cr.set_source_rgb(*theme.CARD_BORDER)
+        cr.set_source_rgb(*theme.REST_LINE)
         cr.set_line_width(1.0)
         cr.stroke()
         cr.new_path()
         cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-        cr.set_font_size(22.0)
-        cr.set_source_rgb(*theme.TEXT_PRIMARY)
-        cr.move_to(44, y + 38.0)
+        cr.set_font_size(SMALL_TEXT_PX)
+        cr.set_source_rgb(*theme.MIST)
+        cr.move_to(44, y + 40.0)
         cr.show_text("Battery & Gleipnir")
         items = gleipnir_view.card_items(self.gleipnir_status, self.gleipnir_batt, self.gleipnir_events)
         col_w = (SCREEN_WIDTH - 88.0) / 2.0
         for i, (label, value, col) in enumerate(items):
             x = 44.0 + col_w * (i % 2)
-            row_y = y + 80.0 + 38.0 * (i // 2)
+            row_y = y + 84.0 + 38.0 * (i // 2)
             cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
-            cr.set_font_size(18.0)
-            cr.set_source_rgb(*theme.TEXT_SECONDARY)
+            cr.set_font_size(SMALL_TEXT_PX)
+            cr.set_source_rgb(*theme.MIST)
             cr.move_to(x, row_y)
             cr.show_text(label)
-            key_render._fit(cr, value, 22.0, col_w - 120.0)
+            key_render._fit(cr, value, SMALL_TEXT_PX, col_w - 150.0)
             cr.set_source_rgb(*col)
-            cr.move_to(x + 100.0, row_y)
+            cr.move_to(x + 124.0, row_y)
             cr.show_text(value)
 
     def _draw_slider_card(
@@ -1648,33 +1617,31 @@ class ThorApp:
         title: str,
         pct: int,
         track_w: float,
+        slider: str,
         has_mute: bool = False,
         is_muted: bool = False,
-        accent_col: tuple[float, float, float] = theme.SLIDER_FILL,
     ) -> None:
         self._round_rect(cr, x, y, w, h, 16.0)
-        # AMOLED Pitch-Black: NO card fill
-        cr.set_source_rgb(*theme.CARD_BORDER)
+        cr.set_source_rgb(*theme.REST_LINE)
         cr.set_line_width(1.0)
         cr.stroke()
         cr.new_path()
 
         # Title
         cr.select_font_face("Sans", cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
-        cr.set_font_size(22.0)
-        cr.set_source_rgb(*theme.TEXT_PRIMARY)
-        cr.move_to(x + 24, y + 34)
+        cr.set_font_size(SMALL_TEXT_PX)
+        cr.set_source_rgb(*theme.MIST)
+        cr.move_to(x + 24, y + 35)
         cr.show_text(title)
 
         ctrl_y = y + QC_CTRL_DY
         # [-] button
-        self._draw_button(cr, x + 10, ctrl_y, 90, 56, "–", False)
+        self._draw_button(cr, x + 10, ctrl_y, 90, 56, "–")
 
         # Slider track
         track_x = x + 110.0
         self._round_rect(cr, track_x, ctrl_y + 12.0, track_w, 32.0, 16.0)
-        # NO trough fill! Just hairline border
-        cr.set_source_rgb(*theme.TRACK_BORDER)
+        cr.set_source_rgb(*theme.REST_LINE)
         cr.set_line_width(1.0)
         cr.stroke()
         cr.new_path()
@@ -1682,19 +1649,19 @@ class ThorApp:
         # Active filled portion
         fill_w = max(16.0, track_w * (pct / 100.0))
         self._round_rect(cr, track_x, ctrl_y + 12.0, fill_w, 32.0, 16.0)
-        cr.set_source_rgb(*accent_col)
+        held = self._slider_drag is not None and self._slider_drag[1] == slider
+        cr.set_source_rgb(*(theme.BRASS if held else theme.DIM_BRASS))
         cr.fill()
         cr.new_path()
 
         # [+] button
         plus_x = track_x + track_w + 10.0
-        self._draw_button(cr, plus_x, ctrl_y, 90, 56, "+", False)
+        self._draw_button(cr, plus_x, ctrl_y, 90, 56, "+")
 
         # Optional Mute button
         if has_mute:
             mute_x = plus_x + 100.0
-            mute_col = (0.45, 0.22, 0.24) if is_muted else theme.BTN_FILL_ACTIVE
-            self._draw_button(cr, mute_x, ctrl_y, 140, 56, "Muted" if is_muted else "Mute", is_muted, accent_color=mute_col)
+            self._draw_button(cr, mute_x, ctrl_y, 140, 56, "Muted" if is_muted else "Mute", is_muted, lit=theme.EMBER)
 
     def _round_rect(self, cr: cairo.Context, x: float, y: float, w: float, h: float, r: float) -> None:
         cr.new_sub_path()

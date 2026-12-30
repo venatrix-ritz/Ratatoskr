@@ -42,8 +42,11 @@ BATT_CHARGING = {**BATT, "current_now": "2400000", "charge_now": "4600000", "cap
 
 
 class Stats:
+    def __init__(self, **over):
+        self.over = over
+
     def get_stats(self):
-        return dict(STATS)
+        return {**STATS, **self.over}
 
 
 class Bridge:
@@ -58,7 +61,7 @@ def make_app(mode, shift=False, press=None, gleipnir=None, hidden=False, ps_focu
     app.burn_in = BurnInProtector()
     app.stats, app.bridge = Stats(), Bridge()
     app.gesture = TouchGestureProcessor(app.bridge)
-    app.held_ui_button, app.pen_mode = None, "off"
+    app.held_ui_button, app.pen_mode, app._slider_drag = None, "off", None
     app.kb_layout = KeyboardLayout(0, thor_app.HEADER_HEIGHT, thor_app.SCREEN_WIDTH, thor_app.SCREEN_HEIGHT - thor_app.HEADER_HEIGHT)
     app.active_key_press, app.mods = None, ModifierState()
     app.held_key, app.last_key_label = None, ""
@@ -89,6 +92,29 @@ def render(app, path):
     surf.write_to_png(path)
 
 
+def with_locks():
+    """Caps and Ctrl locked, Alt waiting for the next key."""
+    app = make_app("keyboard")
+    for mod, taps in (("shift", 2), ("ctrl", 2), ("alt", 1)):
+        for _ in range(taps):
+            app.mods.press(mod, 1, 0.0, 0.35)
+            app.mods.release(1)
+    app._sync_modifier_flags()
+    return app
+
+
+def with_pen():
+    app = make_app("trackpad")
+    app.pen_mode, app.gesture.stylus_mode = "pen", True
+    return app
+
+
+def with_slider_held():
+    app = make_app("settings")
+    app.stats, app._slider_drag = Stats(vol_muted=True, bat_status="Discharging", bat_watts=-6.1), (1, "top")
+    return app
+
+
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else "."
     os.makedirs(out, exist_ok=True)
@@ -97,6 +123,7 @@ if __name__ == "__main__":
         "keyboard-shift": make_app("keyboard", shift=True), "settings": make_app("settings"),
         "keyboard-preview": make_app("keyboard", press="g"), "keyboard-preview-edge": make_app("keyboard", press="`"),
         "keyboard-preview-shift": make_app("keyboard", shift=True, press="q"), "split-preview": make_app("split", press="p"),
+        "keyboard-locked": with_locks(), "trackpad-pen": with_pen(), "settings-muted": with_slider_held(),
         "hidden": make_app("trackpad", hidden=True),
         "settings-gleipnir-charging": make_app("settings", gleipnir={**GLEIPNIR, "current_ua": 2400000, "usb_online": 1, "capacity": 74}),
         "ps": make_app("ps"), "ps-held": make_app("ps", ps_held=("ps", "options"), ps_clicking=True), "ps-waiting": make_app("ps", ps_focused=False),

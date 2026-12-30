@@ -1,8 +1,7 @@
 """Key label drawing for the on-screen keyboard.
 
 Pure cairo, no GTK, so the labels can be rendered to a PNG and checked off the device (tests/render_keyboard.py).
-Sizes follow the key, not fixed pixel values: the bottom screen is 1240x1080 and keys are about 66-200 px, so the
-earlier fixed 14 px / 11 px text was small and the main symbol of a two-symbol key sat near the bottom edge.
+Sizes follow the key, not fixed pixel values: the bottom screen is 1240x1080 and keys are about 66-200 px.
 """
 from __future__ import annotations
 
@@ -11,22 +10,16 @@ import cairo
 import theme
 
 FACE = "Sans"
-MAIN_MAX_PX = 34.0       # largest main label, for the biggest keys
-MODIFIER_MAX_PX = 26.0   # multi-character labels (Ctrl, Enter, Backspace ...)
-SUB_RATIO = 0.62         # corner symbol size relative to the main symbol
-SUB_MIN_PX = 14.0
+MAIN_MAX_PX = 44.0       # largest main label, for the biggest keys
+MODIFIER_MAX_PX = 28.0   # multi-character labels (Ctrl, Enter, Backspace ...)
+SUB_PX = 24.0            # symbol in the corner of a key
 MARGIN_X = 8.0
 MARGIN_Y = 6.0
 
-WHITE = theme.TEXT_ACTIVE
-MAIN = theme.TEXT_PRIMARY
-SHIFTED = (0.95, 0.96, 1.0)
-SUB = theme.TEXT_SECONDARY
-
 
 def _fit(cr: cairo.Context, text: str, max_size: float, max_w: float) -> cairo.TextExtents:
-    """Select the bold face at max_size, shrink it if the text is wider than max_w, return its extents."""
-    cr.select_font_face(FACE, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_BOLD)
+    """Select the face at max_size, shrink it if the text is wider than max_w, return its extents."""
+    cr.select_font_face(FACE, cairo.FONT_SLANT_NORMAL, cairo.FONT_WEIGHT_NORMAL)
     cr.set_font_size(max_size)
     ext = cr.text_extents(text)
     if ext.x_advance > max_w > 0:
@@ -52,28 +45,27 @@ def _show_centered(cr: cairo.Context, text: str, cx: float, cy: float) -> None:
 
 
 def main_size(key) -> float:
-    return max(12.0, min(key.h * 0.34, key.w * 0.50, MAIN_MAX_PX))
+    return max(12.0, min(key.h * 0.42, key.w * 0.55, MAIN_MAX_PX))
 
 
-def draw_dual_label(cr: cairo.Context, key, shift_on: bool, is_active: bool) -> None:
+def draw_dual_label(cr: cairo.Context, key, shift_on: bool, colour: theme.Colour) -> None:
     """Two-symbol key (1 / !): the symbol that will be typed is large and centred, the other is small in the corner."""
     prim, sub = (key.shift_label, key.label) if shift_on else (key.label, key.shift_label)
 
     _fit(cr, prim, main_size(key), key.w - 2 * MARGIN_X)
-    cr.set_source_rgb(*(WHITE if is_active else SHIFTED if shift_on else MAIN))
+    cr.set_source_rgb(*colour)
     _show_centered(cr, prim, key.x + key.w / 2.0, key.y + key.h / 2.0)
 
-    sub_size = max(SUB_MIN_PX, main_size(key) * SUB_RATIO)
-    ext = _fit(cr, sub, sub_size, key.w * 0.35)
-    cr.set_source_rgb(*SUB)
+    ext = _fit(cr, sub, SUB_PX, key.w * 0.35)
+    cr.set_source_rgb(*theme.DIM_MIST)
     # baseline = top margin + cap height, so '_' and '~' land where the font puts them
     cr.move_to(key.x + key.w - MARGIN_X - ext.x_advance, key.y + MARGIN_Y + _cap_height(cr))
     cr.show_text(sub)
 
 
-def draw_plain_label(cr: cairo.Context, key, label: str, is_active: bool, tinted: bool) -> None:
+def draw_plain_label(cr: cairo.Context, key, label: str, colour: theme.Colour) -> None:
     """Letter or modifier key: one label, centred."""
-    limit = main_size(key) if len(label) == 1 else min(MODIFIER_MAX_PX, key.h * 0.24)
+    limit = main_size(key) if len(label) == 1 else min(MODIFIER_MAX_PX, key.h * 0.27)
     _fit(cr, label, limit, key.w - 2 * MARGIN_X)
-    cr.set_source_rgb(*(WHITE if is_active else SHIFTED if tinted else MAIN))
+    cr.set_source_rgb(*colour)
     _show_centered(cr, label, key.x + key.w / 2.0, key.y + key.h / 2.0)

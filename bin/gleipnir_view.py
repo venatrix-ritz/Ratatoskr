@@ -12,12 +12,12 @@ import os
 import shutil
 import subprocess
 
+import theme
+
 SCRIPT_CANDIDATES = ("/var/local/bin/gleipnir", "/usr/local/bin/gleipnir")
 # Gleipnir's TARGET and RELEASE_AT (bin/gleipnir); used when its status output does not carry them
 DEFAULT_TARGET, DEFAULT_RELEASE_AT = 80, 77
 CLAMP_DETECT = 100000  # a limit at or below this is Gleipnir's clamp (same rule as its is_clamped)
-
-GREEN, CYAN, AMBER, GREY = (0.3, 0.85, 0.5), (0.40, 0.85, 1.0), (0.95, 0.65, 0.20), (0.55, 0.60, 0.70)
 
 
 def find_script() -> str | None:
@@ -125,7 +125,7 @@ def time_left(status: dict | None, batt: dict) -> str | None:
     return None
 
 
-def summary(status: dict | None, batt: dict | None = None) -> tuple[str, tuple[float, float, float]] | None:
+def summary(status: dict | None, batt: dict | None = None) -> tuple[str, theme.Colour] | None:
     """Text and colour for the ribbon's battery cell, or None to keep the plain battery text."""
     if not status:
         return None
@@ -135,14 +135,14 @@ def summary(status: dict | None, batt: dict | None = None) -> tuple[str, tuple[f
     target = _num(status, "target", DEFAULT_TARGET)
     amps = _num(status, "current_ua") / 1e6
     if not status.get("service_active"):
-        return f"BAT {cap}% · Gleipnir off", AMBER
+        return f"Battery {cap}% · Gleipnir off", theme.EMBER
     if not status.get("verified"):
-        return f"BAT {cap}% · Gleipnir unverified", AMBER
+        return f"Battery {cap}% · Gleipnir unverified", theme.EMBER
     if _num(status, "limit", 1 << 30) <= CLAMP_DETECT:
-        return f"HELD {cap}% · {_num(status, 'temp_dc') / 10:.0f}°C", CYAN
+        return f"Held {cap}% · {_num(status, 'temp_dc') / 10:.0f}°C", theme.MIST
     if amps > 0.05:  # no arrow: the Thor's fonts lack it
-        return (f"CHG {cap}% · {left}" if left else f"CHG {cap}% to {target}% +{amps:.1f}A"), GREEN
-    return (f"BAT {cap}% · {left}" if left else f"BAT {cap}% · {amps:.1f}A"), GREEN
+        return (f"Charging {cap}% · {left}" if left else f"Charging {cap}% to {target}% +{amps:.1f}A"), theme.SEA
+    return (f"Battery {cap}% · {left}" if left else f"Battery {cap}% · {amps:.1f}A"), theme.MIST
 
 
 def detail(status: dict | None) -> str:
@@ -164,9 +164,18 @@ def _short(what: str) -> str:
     return w
 
 
+def _flow_colour(batt: dict) -> theme.Colour:
+    """Charging, losing charge although plugged in, or simply on battery."""
+    cur = _f(batt, "current_now")
+    if cur is None:
+        return theme.MIST
+    if cur > 50_000:
+        return theme.SEA
+    return theme.EMBER if cur < -50_000 and batt.get("usb_online") == "1" else theme.BONE
+
+
 def card_items(status: dict | None, batt: dict, events: list[tuple[str, str]]) -> list[tuple[str, str, tuple]]:
     """Eight (label, value, colour) rows for the Quick Controls Battery & Gleipnir card."""
-    white, dim = (0.88, 0.90, 0.96), GREY
     cap = batt.get("capacity", "?")
     now, full, design = _f(batt, "charge_now"), _f(batt, "charge_full"), _f(batt, "charge_full_design")
     volt, cur, temp = _f(batt, "voltage_now"), _f(batt, "current_now"), _f(batt, "temp")
@@ -184,13 +193,15 @@ def card_items(status: dict | None, batt: dict, events: list[tuple[str, str]]) -
     else:
         charger = "unplugged"
     if not status:
-        gl, gl_col = "not installed or not answering", AMBER
+        gl, gl_col = "not installed or not answering", theme.EMBER
     else:
         held = _num(status, "limit", 1 << 30) <= CLAMP_DETECT
-        gl = " · ".join(("running" if status.get("service_active") else "NOT running",
-                         "verified" if status.get("verified") else "NOT verified",
+        gl = " · ".join(("running" if status.get("service_active") else "not running",
+                         "verified" if status.get("verified") else "not verified",
                          "holding" if held else "released"))
-        gl_col = CYAN if held else GREEN if status.get("service_active") and status.get("verified") else AMBER
+        works = status.get("service_active") and status.get("verified")
+        gl_col = theme.EMBER if not works else theme.BRASS if held else theme.SEA
     last = " · ".join(f"{when} {_short(what)}" for when, what in events) or "none in the journal"
-    return [("Charge", charge, white), ("Flow", flow, white), ("Time", left, white), ("Cell", cell, white),
-            ("Wear", wear, white), ("Charger", charger, white), ("Gleipnir", gl, gl_col), ("Last", last, dim)]
+    bone = theme.BONE
+    return [("Charge", charge, bone), ("Flow", flow, _flow_colour(batt)), ("Time", left, bone), ("Cell", cell, bone),
+            ("Wear", wear, bone), ("Charger", charger, bone), ("Gleipnir", gl, gl_col), ("Last", last, theme.MIST)]
