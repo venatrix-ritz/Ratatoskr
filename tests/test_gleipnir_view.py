@@ -7,6 +7,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bin"))
 import gleipnir_view as gv  # noqa: E402
+import theme  # noqa: E402
 
 FAILED = []
 # What `gleipnir --status --json` printed on the Thor on 2026-10-09 (on battery, released)
@@ -27,15 +28,15 @@ def st(**over):
 
 
 def test_states():
-    check("on battery without battery data", gv.summary(st())[0] == "BAT 78% · -0.6A", gv.summary(st()))
+    check("on battery without battery data", gv.summary(st())[0] == "Battery 78% · -0.6A", gv.summary(st()))
     t = gv.summary(st(current_ua=2400000, usb_online=1, capacity=74))[0]
-    check("charging toward the cap", t == "CHG 74% to 80% +2.4A", t)
+    check("charging toward the cap", t == "Charging 74% to 80% +2.4A", t)
     held = gv.summary(st(limit=0, capacity=80, usb_online=1, current_ua=0))
-    check("held at the cap shows the temperature", held[0] == "HELD 80% · 30°C" and held[1] == gv.CYAN, held)
+    check("held at the cap shows the temperature", held == ("Held 80% · 30°C", theme.MIST), held)
     real = gv.summary(st(limit=100000, capacity=80, usb_online=1, current_ua=0))[0]
-    check("Gleipnir's real clamp value counts as held", real.startswith("HELD 80%"), real)
-    check("daemon stopped", gv.summary(st(service_active=False))[0] == "BAT 78% · Gleipnir off")
-    check("not verified", gv.summary(st(verified=False))[0] == "BAT 78% · Gleipnir unverified")
+    check("Gleipnir's real clamp value counts as held", real.startswith("Held 80%"), real)
+    check("daemon stopped", gv.summary(st(service_active=False)) == ("Battery 78% · Gleipnir off", theme.EMBER))
+    check("not verified", gv.summary(st(verified=False))[0] == "Battery 78% · Gleipnir unverified")
     check("no status keeps the plain battery text", gv.summary(None) is None)
     t = gv.summary(st(current_ua=2400000, usb_online=1, capacity=74, target=85))[0]
     check("a target in the output is used", "to 85%" in t, t)
@@ -76,7 +77,7 @@ def test_time_left_and_richer_ribbon():
     charging = {**BATT, "current_now": "2400000", "charge_now": "4600000"}
     t = gv.time_left(st(current_ua=2400000), charging)  # (0.8 * 6.241 - 4.6) Ah / 2.4 A = 0.164 h
     check("time to the cap while charging", t == "0h10 to 80%", t)
-    check("ribbon on battery uses time left", gv.summary(st(), BATT)[0] == "BAT 78% · 3h21 left", gv.summary(st(), BATT))
+    check("ribbon on battery uses time left", gv.summary(st(), BATT)[0] == "Battery 78% · 3h21 left", gv.summary(st(), BATT))
 
 
 def test_read_battery_from_a_fake_sysfs():

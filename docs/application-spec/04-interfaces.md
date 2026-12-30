@@ -4,9 +4,9 @@
 
 | Input | Read by | Format | Notes | Source |
 |---|---|---|---|---|
-| Bottom touchscreen | `_reader_loop` in the driver | Linux `input_event` records (`llHHi`, 24 bytes on 64-bit), read in batches of up to 256 events | exclusive grab; `SYN_REPORT` closes a frame; `SYN_DROPPED` discards state | `bin/thor_app.py:607-644`, `bin/touch_frames.py:13-18`, `:47-70` |
+| Bottom touchscreen | `_reader_loop` in the driver | Linux `input_event` records (`llHHi`, 24 bytes on 64-bit), read in batches of up to 256 events | exclusive grab; `SYN_REPORT` closes a frame; `SYN_DROPPED` discards state | `bin/thor_app.py:609-646`, `bin/touch_frames.py:13-18`, `:47-70` |
 | Other input devices (idle tracking only) | `IdleTracker` | same records | every `/dev/input/event*` except the touchscreen and names containing "haptics", "Jack", "lid", "Thor Virtual", "pmic_"; rescanned every 5 s | `bin/dim_mirror.py:62-63`, `:110-148` |
-| Config file | driver at start, Decky backend and manager on every call | JSON object | see [05](05-configuration-requirements.md#configuration-file) | `bin/thor_app.py:239-256`, `main.py:139-148`, `bin/touch_master_manager.py:58-66` |
+| Config file | driver at start, Decky backend and manager on every call | JSON object | see [05](05-configuration-requirements.md#configuration-file) | `bin/thor_app.py:241-258`, `main.py:139-148`, `bin/touch_master_manager.py:58-66` |
 | Top backlight | `DimMirror`, `HardwareStats` | integers in sysfs files | read four times a second while the dim is on | `bin/dim_mirror.py:365-374`, `:379` |
 | Bottom and top backlight, battery, GPU, thermal, `/proc/stat`, `/proc/meminfo` | `HardwareStats._sample` once a second | sysfs and proc text | | `bin/system_stats.py:250-359` |
 | `wpctl get-volume` | `HardwareStats._sample` | `Volume: 0.40` with optional `[MUTED]` | timeout 0.4 s | `bin/system_stats.py:312-332` |
@@ -17,7 +17,7 @@
 | Gleipnir sysfs | `gleipnir_view.read_battery` | text values from `/sys/class/power_supply/battery` and `qcom-battmgr-usb` | | `bin/gleipnir_view.py:61-73` |
 | Journal, tag `gleipnir` | `gleipnir_view.read_events` | `journalctl -t gleipnir -n 400 --no-pager -o short` | keeps the last two decisions | `bin/gleipnir_view.py:76-93` |
 | IPC request | `_ipc_loop` in the driver, `ipc_util.read_json_request` | one JSON object per connection | see [IPC reference](#ipc-reference) | `bin/thor_app.py:1012-1132` |
-| Keyboard and mouse actions from the user | `_dispatch_frame` through `TouchGestureProcessor` and the keyboard handlers | touch frames | | `bin/thor_app.py:665-695` |
+| Keyboard and mouse actions from the user | `_dispatch_frame` through `TouchGestureProcessor` and the keyboard handlers | touch frames | | `bin/thor_app.py:667-697` |
 
 ## Outputs
 
@@ -28,7 +28,7 @@
 | Bottom screen | GTK drawing | cairo drawing on the 1240 by 1080 window | `bin/thor_app.py:1138-1173` |
 | IPC reply | driver | one JSON object, then close | `bin/thor_app.py:1121` |
 | Driver log | `DebugLogger` | lines `[time] [DBG-nnn] [context] description - details` to stdout and `/tmp/thor-input-debug.log` | `debug_codes.py:124-141` |
-| Config file | driver (`save_config`), Decky backend, manager | JSON, written by temp file and rename, owner and mode kept | `bin/thor_app.py:258-283`, `bin/atomic_json.py:18-49`, `main.py:151-192`, `bin/touch_master_manager.py:69-73` |
+| Config file | driver (`save_config`), Decky backend, manager | JSON, written by temp file and rename, owner and mode kept | `bin/thor_app.py:260-285`, `bin/atomic_json.py:18-49`, `main.py:151-192`, `bin/touch_master_manager.py:69-73` |
 | Backlight writes | `HardwareStats.set_top_brightness`, `set_bottom_brightness` | integer text to the `brightness` file; `sudo -n tee` when the direct write is denied | `bin/system_stats.py:68-76`, `:403-426` |
 | Armada saved bottom level | `set_bottom_brightness(persist=True)` and `DimMirror._dim` | integer text to `/etc/armada/bottom-screen-brightness`, also through `sudo -n tee` if needed | `bin/system_stats.py:415-426`, `bin/dim_mirror.py:337-347` |
 | Volume and mute | `set_volume`, `set_mute` | `wpctl set-volume @DEFAULT_AUDIO_SINK@ <0.00 to 1.00>`, `wpctl set-mute @DEFAULT_AUDIO_SINK@ 0|1` | `bin/system_stats.py:363-393` |
@@ -36,7 +36,7 @@
 | Driver files in the home folder (release zip only) | `main.py` `_sync_driver` | copies of `bin/*.py`, `debug_codes.py`, the unit and the desktop entries | `main.py:60-106` |
 | systemd service actions | `main.py` `_run_systemctl`, manager | `systemctl --user` and `systemctl --machine=armada@.host --user` | `main.py:216-240`, `bin/touch_master_manager.py:80-119` |
 | Dim recovery file | `DimMirror._write_record` | JSON | `bin/dim_mirror.py:262-278` |
-| Socket file | `_start_ipc_server` and `cleanup` | `/run/user/<uid>/thor-input.sock` created on start and removed on exit | `bin/thor_app.py:1000-1018`, `:571` |
+| Socket file | `_start_ipc_server` and `cleanup` | `/run/user/<uid>/thor-input.sock` created on start and removed on exit | `bin/thor_app.py:1000-1018`, `:573` |
 
 ## CLI reference
 
@@ -84,7 +84,7 @@ exits with an error if a mapped file is not tracked by git (`:40-42`).
 ### `bin/thor_app.py`
 
 Takes no arguments. `main()` installs signal handlers for SIGINT and SIGTERM and then runs the GTK main loop
-(`bin/thor_app.py:1708-1725`). SIGTERM leaves the loop and runs `cleanup()`. The exit code is 1 after a lost touch device
+(`bin/thor_app.py:1675-1692`). SIGTERM leaves the loop and runs `cleanup()`. The exit code is 1 after a lost touch device
 and 0 otherwise.
 
 ### `debug_codes.py`
@@ -126,13 +126,13 @@ Every successful reply contains `"ok": true` and `"code": 0`. Fields are added p
 |---|---|---|---|---|
 | `get_status` | none | `mode`, `hardware_stats`, the gesture settings (see below), `mirror_dim`, `mirror_dim_floor_percent`, the keyboard timings, `gleipnir_ribbon`, `gleipnir_available`, `bottom_dimmed`, `cursor_stay_visible`, `cursor_hide_delay_ms`, `cursor_stay_visible_active`, `pen_mode`, `ps_mode_auto`, `ps_touch_rotation`, `ps_focused`, `haptics`, `haptics_available` | reads state | `bin/thor_app.py:1030-1040` |
 | `get_debug` | `reset` (optional boolean) | `telemetry`, `state`, `coords`, `touch_device`, `active_fingers`, `digitizer_contacts`, `engine_contacts`, `last_key`, `draws`, `draw_ms_avg`, `draw_ms_max`, `frame_lag_ms_max`, `hardware_stats`, gesture settings, `ps` (`focused`, `focused_app`, `finger`, `clicking`, `buttons`, `ps_mode_auto`, `ps_touch_rotation`), `haptics` (`enabled`, `device`, `available`, `pulses`, `failures`, `last_error`) | counters are cleared only if `reset` is true | `bin/thor_app.py:1045-1061` |
-| `set_mode` | `mode`: `trackpad`, `split`, `keyboard`, `settings` or `ps` | none | other values are ignored and the reply is still `ok`; `ps` without Chiaki-NG focus shows the waiting pad | `bin/thor_app.py:1078-1079`, `:367-368` |
+| `set_mode` | `mode`: `trackpad`, `split`, `keyboard`, `settings` or `ps` | none | other values are ignored and the reply is still `ok`; `ps` without Chiaki-NG focus shows the waiting pad | `bin/thor_app.py:1078-1079`, `:369-370` |
 | `set_settings` | flat keys, for example `sensitivity`, `mirror_dim`, `keyboard_repeat_delay_ms`, `gleipnir_ribbon` | none | keys are applied and saved; a nested `{"settings": {...}}` is ignored | `bin/thor_app.py:1080-1089`, `bin/ipc_util.py:87-100` |
 | `set_volume` | `volume`, default 50 | `vol_pct` | clamped 0 to 100, written asynchronously | `bin/thor_app.py:1090-1093`, `bin/system_stats.py:229-233` |
 | `toggle_mute` | none | `vol_muted` | flips the displayed state and writes it | `bin/thor_app.py:1094-1097`, `bin/system_stats.py:395-401` |
 | `set_top_brightness` | `brightness`, default 100 | `top_bright_pct` | clamped 1 to 100, written asynchronously | `bin/thor_app.py:1098-1101`, `bin/system_stats.py:235-239` |
 | `set_bottom_brightness` | `brightness`, default 100 | `bot_bright_pct` | clamped 1 to 100, written asynchronously; also saved to Armada's level | `bin/thor_app.py:1102-1105`, `bin/system_stats.py:241-245` |
-| `set_pen_mode` | `mode`: `off`, `pen` or `pen_plus` (other values become `off`) | `pen_mode` and the three `cursor_*` fields | writes or removes the Pen + override | `bin/thor_app.py:1106-1108`, `:285-301` |
+| `set_pen_mode` | `mode`: `off`, `pen` or `pen_plus` (other values become `off`) | `pen_mode` and the three `cursor_*` fields | writes or removes the Pen + override | `bin/thor_app.py:1106-1108`, `:287-303` |
 | `wake` | none | none | taps F24 on the virtual keyboard, pokes the idle tracker and the burn-in timer | `bin/thor_app.py:1109-1114` |
 | `run_diagnostics` | none | `diagnostics` | `run_self_diagnostics()` | `bin/thor_app.py:1115-1116` |
 | `quit` | none | none | closes the window, which runs `cleanup()` | `bin/thor_app.py:1117-1118` |

@@ -204,8 +204,6 @@ class KeyboardLayout:
         self.shift_active = False
         self.caps_lock = False
         self.last_shift_time = 0.0
-        self.ctrl_active = False
-        self.alt_active = False
         self.layout_keys()
 
     def update_bounds(self, x: float, y: float, width: float, height: float) -> None:

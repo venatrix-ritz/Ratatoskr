@@ -49,7 +49,7 @@ The `error` text for an exception is `"<ExceptionName>: <message>"` (`bin/thor_a
 | `keyboard_repeat_delay_ms`, `keyboard_repeat_interval_ms`, `keyboard_caps_window_ms` | int | `keyboard_cfg` |
 | `gleipnir_ribbon`, `gleipnir_available` | bool | `gleipnir_cfg` and `gleipnir_view.find_script()` |
 | `bottom_dimmed` | bool | `DimMirror.dimmed` |
-| `cursor_stay_visible`, `cursor_hide_delay_ms`, `cursor_stay_visible_active` | bool, int or null, bool | `session_cursor.status` (`bin/thor_app.py:509-512`) |
+| `cursor_stay_visible`, `cursor_hide_delay_ms`, `cursor_stay_visible_active` | bool, int or null, bool | `session_cursor.status` (`bin/thor_app.py:511-514`) |
 | `pen_mode` | string | `self.pen_mode` |
 
 `get_debug` (`bin/thor_app.py:1045-1061`) adds `telemetry` (`bin/engine.py:413-426`), `state`, `coords`, `touch_device`,
@@ -151,7 +151,7 @@ flowchart LR
 ```
 
 The driver's `save_config` starts from the file on disk, so keys the driver does not own, such as `enabled`, survive
-(`bin/thor_app.py:261-280`). The Decky backend's `_read_config` starts from `_default_config` and updates from the file,
+(`bin/thor_app.py:263-282`). The Decky backend's `_read_config` starts from `_default_config` and updates from the file,
 so a save writes every default key into the file (`main.py:113-148`). The manager starts from its `DEFAULT_CONFIG` the
 same way (`bin/touch_master_manager.py:58-66`). Writes are atomic in all three (`bin/atomic_json.py`, `main.py:151-182`).
 

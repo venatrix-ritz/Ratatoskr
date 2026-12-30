@@ -62,7 +62,7 @@ A contact whose position did not change is in none of the lists. `live` is the n
 
 Timestamps: the frame carries the kernel time, and the gesture engine uses it for all timing. The reader's own clock is
 not used for gestures (`bin/touch_frames.py:3-5`). The engine's `expire_stale` takes the frame time too
-(`bin/thor_app.py:667`).
+(`bin/thor_app.py:669`).
 
 ## Coordinates
 
@@ -74,7 +74,7 @@ The panel's physical mounting is the reason for this, per the code comment and t
 ## Resynchronisation after `SYN_DROPPED`
 
 The kernel's buffer overflowed, so the parser has lost its state. The driver reads the kernel's slot table
-(`bin/thor_app.py:697-710`):
+(`bin/thor_app.py:699-712`):
 
 - `EVIOCGABS(ABS_MT_SLOT)` returns a 24-byte `input_absinfo`; its third int is the maximum slot, so there are
   `maximum + 1` slots (`:699-701`).
@@ -83,14 +83,14 @@ The kernel's buffer overflowed, so the parser has lost its state. The driver rea
 - Slots with a tracking id of 0 or more become contacts (`:707-710`).
 
 `TouchFrameParser.resync` rebuilds the state from those slots and returns a frame whose `downs` are the live contacts;
-`_resync_contacts` passes each one to `_handle_touch_down` (`bin/touch_frames.py:72-84`, `bin/thor_app.py:712-724`).
+`_resync_contacts` passes each one to `_handle_touch_down` (`bin/touch_frames.py:72-84`, `bin/thor_app.py:714-726`).
 
 The layout of `EVIOCGABS` and `EVIOCGMTSLOTS` is checked against the kernel's `include/uapi/linux/input.h`, as the
 CHANGELOG says. **Unverified** in this review (the header was not read).
 
 ## Ownership of a touch
 
-`_owner_at` (`bin/thor_app.py:746-764`) decides an owner from where the finger lands, in this order:
+`_owner_at` (`bin/thor_app.py:748-766`) decides an owner from where the finger lands, in this order:
 
 | Condition | Owner |
 |---|---|

@@ -3,6 +3,9 @@
 Dates are 2026. The project was called Touch Master until 2026-10-07. Each version below is a git tag and a GitHub release; the dated sections before 0.1.0 have no tag.
 
 ## Unreleased
+- **Changed:** a new look for the bottom screen, shared with Gjallarhorn and Gleipnir. The page stays pure black. The chosen mode has a brass outline and a brass word instead of a grey fill; a key or button under a finger is filled and outlined; a modifier that waits for the next key is filled and a locked one outlined, which looked the same before. Sliders are dim brass and light up while dragged. The ribbon is one colour, but for charging (green), muted and Gleipnir warnings (red), always with the word. Text is regular instead of bold and at least 28 px, but for the symbols in the corners of the keys (24 px) and lines that have to shrink to fit; words in capitals are gone.
+- **Changed:** the icon is a squirrel.
+- **Fixed:** the ribbon said `CHG` on battery too, because "Discharging" contains "charg". It now says Charging or Battery.
 - **Fixed:** the Gleipnir view never showed a held charge. It treated only a limit of 1000 µA or less as Gleipnir's clamp, but Gleipnir clamps at 100000 µA.
 
 ## 0.2.0 (2026-11-24)

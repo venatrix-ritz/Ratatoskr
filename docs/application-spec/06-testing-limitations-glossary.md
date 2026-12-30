@@ -62,15 +62,15 @@ bash -n scripts/deploy.sh
 4. **Dim mirror follows the top only.** It cannot dim the bottom when the top is not dimmed by Steam. It does not handle
    sleep (`bin/dim_mirror.py:14-17`), and its timing is tuned against one observed Steam ramp (`docs/dim-mirror.md`).
 5. **Narrow sudo rule incomplete** (see [05](05-configuration-requirements.md#backlight-write-access)).
-6. **Keyboard.** There is no Caps Lock key; Caps is a double-tapped Shift (`bin/keyboard_layout.py:119-217`). The keyboard
+6. **Keyboard.** There is no Caps Lock key; Caps is a double-tapped Shift (`bin/keyboard_layout.py:119-215`). The keyboard
    has no number pad. Layout is QWERTY only. Modifier state is kept only while the keyboard is shown.
-7. **Hide is not saved.** A restart shows the UI (`bin/thor_app.py:143`).
+7. **Hide is not saved.** A restart shows the UI (`bin/thor_app.py:145`).
 8. **Manager is partial.** It cannot select Split, Pen, Hide, keyboard timings, or Gleipnir (`bin/touch_master_manager.py`).
    Its sensitivity range (0.2 to 3.0) differs from the panel (0.5 to 3.5) and the driver (0.2 to 5.0).
 9. **Brightness failures are not reported for the top panel.** `set_top_brightness` ignores the result of its write
    (`bin/system_stats.py:403-409`); only the bottom path records `last_write_ok` (`:415-426`).
 10. **Gleipnir view depends on a separate program** and reads its output format (`bin/gleipnir_view.py:30-47`).
-11. **Single digitizer.** Only the first node whose name contains "bottom" and "touchscreen" is used (`bin/thor_app.py:731-740`).
+11. **Single digitizer.** Only the first node whose name contains "bottom" and "touchscreen" is used (`bin/thor_app.py:733-742`).
 12. **Uninstall does not hand the bottom screen back.** Stopping Ratatoskr from the tray, the manager or the Decky toggle
     starts Armada's session again (W-03). The manual uninstall in `docs/installation.md` disables the service and removes
     files, and it tells the user to run `enable --now armada-bottom-screen.service` afterwards.
@@ -81,13 +81,13 @@ These are defects or gaps found by reading the code. None has been reproduced in
 
 | ID | Defect | Where | Effect if hit | Status |
 |---|---|---|---|---|
-| K-01 | `DebugCode.ERR_SERVICE_START` and `ERR_SERVICE_STOP` are used but not defined in the enum | `main.py:201`, `main.py:237`, `bin/thor_app.py:559`; `debug_codes.py:12-121` | Reading an undefined `IntEnum` attribute raises `AttributeError`. In `main.py` that can stop `_main` or the `_run_systemctl` failure path. In `cleanup()` a failing step raises inside its `except` and stops the remaining cleanup steps | verified by grep; **not executed** |
+| K-01 | `DebugCode.ERR_SERVICE_START` and `ERR_SERVICE_STOP` are used but not defined in the enum | `main.py:201`, `main.py:237`, `bin/thor_app.py:561`; `debug_codes.py:12-121` | Reading an undefined `IntEnum` attribute raises `AttributeError`. In `main.py` that can stop `_main` or the `_run_systemctl` failure path. In `cleanup()` a failing step raises inside its `except` and stops the remaining cleanup steps | verified by grep; **not executed** |
 | K-02 | The narrow sudo rule does not allow the saved-level file, which the bottom backlight write also needs | `bin/system_stats.py:415-426`, `systemd/touch-master-backlight.sudoers:7-8` | With only the rule installed, bottom brightness writes and dims report failure and log `DBG-701` | by reading; the docs call the rule untested |
 | K-03 | Top-panel brightness write failures are not reported | `bin/system_stats.py:403-409` | A failed top write is silent | by reading |
 | K-04 | The panel and manager text describe the older Steam-delay design | see mismatch 5 | Users expect a Steam-delay dim | by reading |
 | K-05 | `STATUS_EDGE_SCROLL = 521` is still defined and described as "Edge scrollbar active", while the README says 521 is reserved | `debug_codes.py:54`, `README.md` (diagnostic codes table) | Cosmetic | by reading |
 | K-06 | `main.py` hard-codes the socket path with UID 1000; the driver uses the real UID | `main.py:25`, `bin/thor_app.py:75` | The Decky side cannot reach a driver run by another UID | by reading; the Thor's user is UID 1000 per the docs |
-| K-07 | `bin/gleipnir_view.py:174` cites `docs/hardware/device-observed.md`, which is not in this repository | `bin/gleipnir_view.py:174` | Dangling reference in a comment | by grep |
+| K-07 | `bin/gleipnir_view.py:183` cites `docs/hardware/device-observed.md`, which is not in this repository | `bin/gleipnir_view.py:183` | Dangling reference in a comment | by grep |
 | K-08 | `tests/test_system_stats.py` says it also runs as `devcheck.sh` on the Thor; that script is not in the repository | `tests/test_system_stats.py` header | The on-device run described in the header cannot be reproduced from this repo | by grep |
 | K-09 | `docs/configuration.md` describes the dim mirror as reading Steam's `config.vdf` as current behaviour | `docs/configuration.md:34` | Misleading; the code reads no Steam file | by grep (no reference in code) |
 | K-10 | The IPC socket bind is not guarded. `DBG-301` is defined and never emitted | `bin/thor_app.py:1007-1009`, `debug_codes.py:36` | A failed bind raises out of `start()` and the driver exits without a `DBG-301` line | by reading |
@@ -99,8 +99,8 @@ Each item states what the existing `docs/` page says, what the code does, and wh
 `docs/` by this spec.
 
 1. **Fallback digitizer node.** `docs/architecture.md:35` says the digitizer is found by name "(fallback `/dev/input/event5`)".
-   `_find_bottom_touchscreen` returns the first match on name and `None` otherwise (`bin/thor_app.py:731-740`); there is no
-   fallback to `event5`, and the driver retries every 5 s instead (`bin/thor_app.py:583-584`).
+   `_find_bottom_touchscreen` returns the first match on name and `None` otherwise (`bin/thor_app.py:733-742`); there is no
+   fallback to `event5`, and the driver retries every 5 s instead (`bin/thor_app.py:585-586`).
 2. **Tests on deploy.** `docs/development.md` says the deploy routine runs the tests on the Thor. `scripts/deploy.sh` copies
    and restarts; it has no test step (`scripts/deploy.sh:18-73`).
 3. **Steam config as a dim input.** `docs/configuration.md:34` says the dim mirror reads `IdleBacklightDimBatterySeconds`
@@ -116,7 +116,7 @@ Each item states what the existing `docs/` page says, what the code does, and wh
 6. **What restores the dim.** `docs/dim-mirror.md` (step 3) says the bottom is restored "when the bottom screen is touched".
    The code restores on any input the idle tracker sees within the last second, which includes other input devices
    (`bin/dim_mirror.py:402-403`, `bin/dim_mirror.py:134-138`). The touch path is the one the driver calls `poke()` for
-   (`bin/thor_app.py:644`).
+   (`bin/thor_app.py:646`).
 7. **Name of the sudoers file.** `docs/installation.md` installs the file as `/etc/sudoers.d/92-ratatoskr-backlight`. The
    file's own install comment names `92-touch-master-backlight` (`systemd/touch-master-backlight.sudoers:6`). Both
    work, but the two should agree.
@@ -124,11 +124,11 @@ Each item states what the existing `docs/` page says, what the code does, and wh
    it omits the saved-level file that the driver writes too (defect K-02).
 9. **Architecture thread list.** `docs/architecture.md` ("Threads in the driver") lists the GTK main thread, touch reader,
    IPC server, key repeat, glide, idle tracker and dim mirror, with hardware stats sampled on a cache. The code also
-   starts a stats sampler thread (`bin/thor_app.py:495`, `bin/system_stats.py:204-219`), four writer threads
+   starts a stats sampler thread (`bin/thor_app.py:497`, `bin/system_stats.py:204-219`), four writer threads
    (`bin/system_stats.py:160-165`) and a Gleipnir thread that is started at launch and polls only while the view is on
-   (`bin/thor_app.py:501`, `:350-364`).
+   (`bin/thor_app.py:503`, `:352-366`).
 10. **Keyboard layout wording.** `README.md` calls the keyboard a "5-row thumb layout". The code lays out five rows of a
-    full QWERTY-style keyboard, not a thumb layout (`bin/keyboard_layout.py:119-217`).
+    full QWERTY-style keyboard, not a thumb layout (`bin/keyboard_layout.py:119-215`).
 11. **Decky button label.** `docs/installation.md` and the other pages say "Run Diagnostics". The panel's button reads
     "Run Self-Test Diagnostics" (`dist/index.js:599`). Cosmetic.
 13. **Slider failure codes.** `docs/troubleshooting.md` says a brightness slider that does nothing logs `DBG-701`, and a
@@ -147,9 +147,9 @@ Each item states what the existing `docs/` page says, what the code does, and wh
 | Game Mode | Steam's game session on the top screen, run by gamescope | `bin/session_cursor.py` |
 | gamescope | the compositor for each screen session; hides the pointer after `--hide-cursor-delay` | `bin/session_cursor.py`, `bin/engine.py:93-100` |
 | Bottom screen | the 3.92-inch AMOLED panel that Ratatoskr draws on | [03](03-hardware-targets.md) |
-| Digitizer | the bottom touchscreen's input device, grabbed exclusively | `bin/thor_app.py:589-591` |
+| Digitizer | the bottom touchscreen's input device, grabbed exclusively | `bin/thor_app.py:591-593` |
 | evdev | Linux's input event interface, `/dev/input/event*` | `bin/touch_frames.py` |
-| `EVIOCGRAB` | ioctl that gives one process exclusive reads of an input device | `bin/thor_app.py:590` |
+| `EVIOCGRAB` | ioctl that gives one process exclusive reads of an input device | `bin/thor_app.py:592` |
 | uinput | Linux's interface for creating virtual input devices, `/dev/uinput` | `bin/engine.py:23` |
 | MT slot, tracking id | multitouch slot number and the id of the contact in it | `bin/touch_frames.py:19-22` |
 | `SYN_REPORT`, `SYN_DROPPED` | end-of-frame marker and the kernel's "buffer overflowed, state lost" marker | `bin/touch_frames.py:17-18` |
@@ -162,9 +162,9 @@ Each item states what the existing `docs/` page says, what the code does, and wh
 | Pen, Pen + | Pen mode; Pen + also keeps Game Mode's pointer visible | `bin/pen_mode.py` |
 | Nudge | a one-pixel out-and-back pointer move that wakes a hidden pointer | `bin/engine.py:298-306` |
 | Latched, locked | a modifier that applies to the next key only, and one that stays on | `bin/modifiers.py:1-16` |
-| Quick Controls | the settings screen with sliders and buttons | `bin/thor_app.py:1506` |
+| Quick Controls | the settings screen with sliders and buttons | `bin/thor_app.py:1480` |
 | Ribbon | the status row under the header | `bin/thor_app.py:1225` |
-| Hide, Open | blank the UI except an Open button, and the button that brings it back | `bin/thor_app.py:384-394` |
+| Hide, Open | blank the UI except an Open button, and the button that brings it back | `bin/thor_app.py:386-396` |
 | Idle veil | the black overlay that dims lit pixels after 30 s without touch | `bin/burn_in.py:66-74` |
 | Orbit | the 1.5 px circular shift of the whole UI for burn-in | `bin/burn_in.py:46-52` |
 | Steam idle dim | Steam's ramp of the top backlight when the screen is idle; the thing Ratatoskr mirrors | `docs/dim-mirror.md` |
